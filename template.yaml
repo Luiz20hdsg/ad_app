@@ -1,0 +1,78 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  API for serving advertisements from a PostgreSQL database.
+  Managed by AWS SAM.
+
+Parameters:
+  SecretArn:
+    Type: String
+    Description: ARN of the Secrets Manager secret containing the database credentials.
+
+Globals:
+  Function:
+    Timeout: 15
+    MemorySize: 256
+    Runtime: python3.9
+    Architectures:
+      - x86_64
+
+Resources:
+  AdvertisementsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: app.handler
+      Policies:
+        - Statement:
+            - Sid: SecretsManagerDbCredentialsAccess
+              Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Ref SecretArn
+      Environment:
+        Variables:
+          SECRET_ARN: !Ref SecretArn
+      Events:
+        GetCurrentAdvertisement:
+          Type: Api
+          Properties:
+            Path: /advertisement/current
+            Method: get
+        AdminGetAdvertisements:
+          Type: Api
+          Properties:
+            Path: /admin/advertisements
+            Method: get
+        AdminCreateAdvertisement:
+          Type: Api
+          Properties:
+            Path: /admin/advertisements
+            Method: post
+        AdminUpdateAdvertisement:
+          Type: Api
+          Properties:
+            Path: /admin/advertisements/{id}
+            Method: put
+        AdminDeleteAdvertisement:
+          Type: Api
+          Properties:
+            Path: /admin/advertisements/{id}
+            Method: delete
+        # Adiciona uma rota para o OPTIONS para lidar com pre-flight requests de CORS
+        AdminOptions:
+          Type: Api
+          Properties:
+            Path: /admin/advertisements
+            Method: options
+        AdminOptionsWithId:
+          Type: Api
+          Properties:
+            Path: /admin/advertisements/{id}
+            Method: options
+
+
+Outputs:
+  AdvertisementsApi:
+    Description: "API Gateway endpoint URL for Prod stage for Advertisements function"
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod"
